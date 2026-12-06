@@ -55,16 +55,16 @@ end = Command(
 )
 
 commandList = {
-    "start": start,
+    "session-start": start,
     "add": add,
-    "addBulk": blkAdd,
+    "bulk": blkAdd,
     "remove": rm,
-    "changeBracket": change,
+    "change": change,
     "group": group,
-    "playerCount": pCount,
-    "playerList": pList,
-    "groupList": gList,
-    "listBrackets": brkList,
-    "startRound": startRound,
-    "end": end
+    "counts": pCount,
+    "players": pList,
+    "groups": gList,
+    "brackets": brkList,
+    "start": startRound,
+    "session-end": end
 }

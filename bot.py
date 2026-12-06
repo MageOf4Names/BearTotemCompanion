@@ -3,10 +3,9 @@ File: bot.py
 Brief: Core code for the Bear Totem Companion bot
 Author: Brandon Dennis
 Version: 0.4
-Last updated: 11/9/2026
+Last updated: 11/24/2026
 TODO:
 Implement error handler
-Implement auto complete and suggestions
 """
 
 # base python imports
@@ -14,9 +13,11 @@ import asyncio
 import os
 import copy
 import time
+import discord
 
 # discord.py specific imports
-from discord import app_commands, Intents, CustomActivity
+from discord import app_commands, Intents, CustomActivity, Interaction
+from discord.app_commands import Choice
 from discord.ext import commands
 from discord.ext.commands.bot import _default
 from discord.utils import MISSING
@@ -27,6 +28,7 @@ from HelperData.botHelper import *
 from HelperData.exceptions import *
 from HelperData.helpCommand import BTCHelp
 from Objects.session import Session
+from Objects.bracket import Bracket
 
 load_dotenv()
 TOKEN = os.getenv("DISCORD_TOKEN")
@@ -39,7 +41,7 @@ BT_GUILD, BT_PERM, BT_PUB_CHANNEL = BT_ENV.split(",")
 TOKEN = os.getenv("TEST_TOKEN")
 TEST_ENV = os.getenv("TEST_GUILD")
 DEV_GUILD, DEV_PERM, DEV_PUB_CHANNEL = TEST_ENV.split(",")
-#"""
+# """
 ENVIRONMENTS = {
     DEV_GUILD: [DEV_PERM, int(DEV_PUB_CHANNEL)],
     BT_GUILD: [BT_PERM, int(BT_PUB_CHANNEL)]
@@ -52,12 +54,19 @@ class BTCBot(commands.Bot):
         self.sessions:dict[str, Session] = {}
         self.environments = ENVIRONMENTS
 
-
 intents = Intents.none()
 intents.message_content = True
 intents.messages = True
 intents.guilds = True
 btc = BTCBot(command_prefix="!", intents=intents, activity=CustomActivity(name="Type !help for the command menu."), help_command=BTCHelp())
+
+
+async def bracket_autocomplete(inter: Interaction, current: str) -> list[Choice[int]]:
+    bot: BTCBot = inter.client
+    guild: str = inter.guild.name
+    brackets: list[Bracket] = bot.sessions[guild].getBrackets()
+    return [Choice(name=brackets[i].name, value=i + 1) for i in range(len(brackets))]
+
 
 @btc.event
 async def on_error(event, *args, **kwargs):
@@ -100,6 +109,16 @@ async def permitCheck(ctx:commands.Context):
     if not permit:
         await ctx.send("Looks like you don't have permission to use me here!")
     return permit
+
+
+@btc.command(name="sync")
+async def sync_command(ctx:commands.Context):
+    if ctx.author.guild_permissions.administrator:
+        btc.tree.copy_global_to(guild=ctx.guild)
+        cmdList = await btc.tree.sync(guild=ctx.guild)
+        await ctx.send(f"Synced {[cmd.name for cmd in cmdList]} commands to the server.")
+    else:
+        ctx.send("You do not have permission to use this command.")
 
 # Login to Discord
 async def login() -> None:
